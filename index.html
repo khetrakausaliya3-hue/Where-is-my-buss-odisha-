@@ -538,13 +538,13 @@ async function saveLiveGPS() {
           throw new Error("Bus Number not found in Firebase");
         }
 
-        const response = await fetch(busURL, {
+        const response = await fetch(busURL + "?auth=" + encodeURIComponent(await auth.currentUser.getIdToken()), {
 
           method: "PATCH",
 
           headers: {
   "Content-Type": "application/json",
-  "Authorization": "Bearer " + await auth.currentUser.getIdToken()
+  
 },
             
           
