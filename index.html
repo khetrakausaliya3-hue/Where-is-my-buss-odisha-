@@ -543,8 +543,11 @@ async function saveLiveGPS() {
           method: "PATCH",
 
           headers: {
-            "Content-Type": "application/json"
-          },
+  "Content-Type": "application/json",
+  "Authorization": "Bearer " + await auth.currentUser.getIdToken()
+},
+            
+          
 
           body: JSON.stringify({
 
