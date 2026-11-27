@@ -183,6 +183,21 @@ auth.onAuthStateChanged(function(user) {
       : "Not signed in";
   }
 });
+  
+auth.getRedirectResult()
+  .then(function(result) {
+    if (result && result.user) {
+      document.getElementById("loginStatus").textContent =
+        "Signed in: " + result.user.email;
+    }
+  })
+  .catch(function(error) {
+    alert(
+      "Google Redirect Error: " +
+      error.code + " - " + error.message
+    );
+  });
+
 const firebaseURL =
 "https://where-is-my-buss-odisha-default-rtdb.firebaseio.com";
 
