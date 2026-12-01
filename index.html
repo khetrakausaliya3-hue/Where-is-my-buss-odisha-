@@ -562,139 +562,130 @@ function testMyGPS() {
 
 /* SAVE LIVE GPS */
 
-async function saveLiveGPS() {
+
+let liveWatchId = null;
+
+async function startLiveTracking() {
 
   const status = document.getElementById("liveSaveStatus");
-
-  const busNumber = document.getElementById("busNumber")
-    .value.trim();
-
-  if (!busNumber) {
-    alert("Please enter Bus Number first.");
-    return;
-  }
-
+  const busNumber = document.getElementById("busNumber").value.trim();
   const user = auth.currentUser;
 
   if (!user) {
-    status.innerHTML = "❌ Please sign in with Google first.";
     alert("Please sign in with Google first.");
     return;
   }
 
-  if (!navigator.geolocation) {
-    status.innerHTML = "❌ GPS not supported";
+  if (!busNumber) {
+    alert("Enter Bus Number first.");
     return;
   }
 
-  status.innerHTML = "📍 Getting GPS location...";
+  if (liveWatchId !== null) {
+    status.innerHTML = "✅ Tracking already running";
+    return;
+  }
 
-  navigator.geolocation.getCurrentPosition(
+  status.innerHTML = "📍 Starting live tracking...";
 
-    async function(position) {
+  try {
+    const token = await user.getIdToken(true);
 
-      try {
+    const response = await fetch(firebaseURL + "/.json");
 
-        const lat = position.coords.latitude;
-        const lon = position.coords.longitude;
+    if (!response.ok) throw new Error("Firebase read failed");
 
-        const token = await user.getIdToken(true);
+    const data = await response.json();
 
-        const response = await fetch(firebaseURL + "/.json");
+    const searchNumber = busNumber.toLowerCase();
 
-        if (!response.ok) {
-          throw new Error("Firebase read failed");
-        }
+    const busKey = Object.keys(data || {}).find(key => {
+      const bus = data[key];
+      if (!bus || typeof bus !== "object") return false;
 
-        const data = await response.json();
+      const savedNumber = String(
+        getBusValue(bus, "busNumber", key)
+      ).trim().toLowerCase();
 
-        if (!data || typeof data !== "object") {
-          throw new Error("No bus data found");
-        }
+      return key.toLowerCase() === searchNumber ||
+             savedNumber === searchNumber;
+    });
 
-        const searchNumber = busNumber.toLowerCase();
+    if (!busKey) throw new Error("Bus not found");
 
-        const busKey = Object.keys(data).find(key => {
-
-          const bus = data[key];
-
-          if (!bus || typeof bus !== "object") {
-            return false;
-          }
-
-          const savedNumber = String(
-            getBusValue(bus, "busNumber", key)
-          ).trim().toLowerCase();
-
-          return (
-            key.toLowerCase() === searchNumber ||
-            savedNumber === searchNumber
-          );
-
-        });
-
-        if (!busKey) {
-          throw new Error("Bus Number not found in Firebase");
-        }
-
-        const busURL = firebaseURL + "/" +
-          encodeURIComponent(busKey) +
-          ".json?auth=" + encodeURIComponent(token);
-
-        const saveResponse = await fetch(busURL, {
-
-          method: "PATCH",
-
-          headers: {
-            "Content-Type": "application/json"
-          },
-
-          body: JSON.stringify({
-            Latitude: lat,
-            Longitude: lon,
-            updatedAt: new Date().toISOString()
-          })
-
-        });
-
-        if (!saveResponse.ok) {
-          throw new Error("Firebase save failed: " + saveResponse.status);
-        }
-
-        status.innerHTML =
-          "✅ GPS saved for " + safeText(busKey);
-
-        alert("GPS saved successfully!");
-
-        await loadBuses();
-
-      } catch (error) {
-
-        status.innerHTML =
-          "❌ Save error: " + safeText(error.message);
-
-        alert(error.message);
-
-      }
-
-    },
-
-    function(error) {
-
-      status.innerHTML =
-        "❌ GPS error: " + safeText(error.message);
-
-    },
-
-    {
-      enableHighAccuracy: true,
-      timeout: 20000,
-      maximumAge: 0
+    if (!navigator.geolocation) {
+      throw new Error("GPS not supported");
     }
 
-  );
+    liveWatchId = navigator.geolocation.watchPosition(
+      async function(position) {
 
+        try {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+
+          const saveURL = firebaseURL + "/" +
+            encodeURIComponent(busKey) +
+            ".json?auth=" + encodeURIComponent(token);
+
+          const saveResponse = await fetch(saveURL, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              Latitude: lat,
+              Longitude: lon,
+              updatedAt: new Date().toISOString()
+            })
+          });
+
+          if (!saveResponse.ok) {
+            throw new Error("Firebase GPS update failed");
+          }
+
+          status.innerHTML =
+            "✅ Live tracking active: " + safeText(busKey);
+
+        } catch (error) {
+          status.innerHTML =
+            "❌ " + safeText(error.message);
+        }
+
+      },
+
+      function(error) {
+        status.innerHTML =
+          "❌ GPS Error: " + safeText(error.message);
+      },
+
+      {
+        enableHighAccuracy: true,
+        maximumAge: 3000,
+        timeout: 20000
+      }
+    );
+
+  } catch (error) {
+    liveWatchId = null;
+    status.innerHTML = "❌ " + safeText(error.message);
+    alert(error.message);
+  }
 }
+
+function stopLiveTracking() {
+
+  const status = document.getElementById("liveSaveStatus");
+
+  if (liveWatchId !== null) {
+    navigator.geolocation.clearWatch(liveWatchId);
+    liveWatchId = null;
+    status.innerHTML = "⏹ Live tracking stopped";
+  } else {
+    status.innerHTML = "Tracking is not running";
+  }
+}
+
 
 
 
