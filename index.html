@@ -388,7 +388,11 @@ function showBuses(buses) {
 
         <p><b>Longitude:</b>
         ${validGPS ? longitude : "-"}</p>
-
+        <button
+  onclick="viewBusLocation(this.dataset.busId)"
+  data-bus-id="${safeText(bus.databaseId)}">
+  📍 VIEW THIS BUS
+</button>
       </div>
     `;
 
@@ -424,7 +428,44 @@ function showBuses(buses) {
 
 
 /* SEARCH BUS */
+function viewBusLocation(busId) {
 
+  const bus = allBuses.find(
+    item => String(item.databaseId) === String(busId)
+  );
+
+  if (!bus) {
+    alert("Bus not found!");
+    return;
+  }
+
+  const latitude = Number(
+    getBusValue(bus, "Latitude", NaN)
+  );
+
+  const longitude = Number(
+    getBusValue(bus, "Longitude", NaN)
+  );
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    alert("GPS location not available!");
+    return;
+  }
+
+  map.setView([latitude, longitude], 15);
+
+  L.marker([latitude, longitude])
+    .addTo(map)
+    .bindPopup(
+      "🚍 " + safeText(bus.busNumber) +
+      "<br>📍 Live Location"
+    )
+    .openPopup();
+
+}
 function searchBus() {
 
   const number = document.getElementById("busNumber")
