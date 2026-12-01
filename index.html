@@ -168,7 +168,7 @@ window.signInWithGoogle = async function() {
   const provider = new firebase.auth.GoogleAuthProvider();
 
   try {
-    await auth.signInWithRedirect(provider);
+    await auth.signInWithPopup(provider);
   } catch (error) {
     alert("Google Login Failed: " + error.message);
   }
