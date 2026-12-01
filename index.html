@@ -505,24 +505,30 @@ function testMyGPS() {
 
 /* SAVE LIVE GPS */
 
+/* SAVE LIVE GPS */
+
 async function saveLiveGPS() {
 
   const status = document.getElementById("liveSaveStatus");
 
   const busNumber = document.getElementById("busNumber")
-    .value.trim().toUpperCase();
+    .value.trim();
 
   if (!busNumber) {
-
     alert("Please enter Bus Number first.");
+    return;
+  }
 
+  const user = auth.currentUser;
+
+  if (!user) {
+    status.innerHTML = "❌ Please sign in with Google first.";
+    alert("Please sign in with Google first.");
     return;
   }
 
   if (!navigator.geolocation) {
-
-    alert("GPS is not supported.");
-
+    status.innerHTML = "❌ GPS not supported";
     return;
   }
 
@@ -537,49 +543,71 @@ async function saveLiveGPS() {
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
 
-        const busURL =
-          firebaseURL + "/" +
-          encodeURIComponent(busNumber) + ".json";
+        const token = await user.getIdToken(true);
 
-        const check = await fetch(busURL);
+        const response = await fetch(firebaseURL + "/.json");
 
-        if (!check.ok) {
+        if (!response.ok) {
           throw new Error("Firebase read failed");
         }
 
-        const busData = await check.json();
+        const data = await response.json();
 
-        if (!busData || typeof busData !== "object") {
+        if (!data || typeof data !== "object") {
+          throw new Error("No bus data found");
+        }
+
+        const searchNumber = busNumber.toLowerCase();
+
+        const busKey = Object.keys(data).find(key => {
+
+          const bus = data[key];
+
+          if (!bus || typeof bus !== "object") {
+            return false;
+          }
+
+          const savedNumber = String(
+            getBusValue(bus, "busNumber", key)
+          ).trim().toLowerCase();
+
+          return (
+            key.toLowerCase() === searchNumber ||
+            savedNumber === searchNumber
+          );
+
+        });
+
+        if (!busKey) {
           throw new Error("Bus Number not found in Firebase");
         }
 
-        const response = await fetch(busURL + "?auth=" + encodeURIComponent(await auth.currentUser.getIdToken()), {
+        const busURL = firebaseURL + "/" +
+          encodeURIComponent(busKey) +
+          ".json?auth=" + encodeURIComponent(token);
+
+        const saveResponse = await fetch(busURL, {
 
           method: "PATCH",
 
           headers: {
-  "Content-Type": "application/json",
-  
-},
-            
-          
+            "Content-Type": "application/json"
+          },
 
           body: JSON.stringify({
-
             Latitude: lat,
             Longitude: lon,
             updatedAt: new Date().toISOString()
-
           })
 
         });
 
-        if (!response.ok) {
-          throw new Error("Firebase save failed");
+        if (!saveResponse.ok) {
+          throw new Error("Firebase save failed: " + saveResponse.status);
         }
 
         status.innerHTML =
-          "✅ GPS saved for " + safeText(busNumber);
+          "✅ GPS saved for " + safeText(busKey);
 
         alert("GPS saved successfully!");
 
@@ -612,6 +640,8 @@ async function saveLiveGPS() {
   );
 
 }
+
+
 
 
 /* START APP */
