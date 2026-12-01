@@ -218,16 +218,30 @@ attribution: "&copy; OpenStreetMap contributors"
 
 /* GET DATABASE VALUE */
 
+
 function getBusValue(bus, field, fallback = "") {
 
-  const wanted = field.toLowerCase();
+  const wanted = String(field)
+    .replace(/\s+/g, "")
+    .toLowerCase();
 
   const key = Object.keys(bus || {}).find(
-    k => k.toLowerCase() === wanted
+    k => String(k)
+      .replace(/\s+/g, "")
+      .toLowerCase() === wanted
   );
 
-  return key !== undefined ? bus[key] : fallback;
+  if (key === undefined) {
+    return fallback;
+  }
+
+  const value = bus[key];
+
+  return typeof value === "string"
+    ? value.trim()
+    : value;
 }
+
 
 
 /* SAFE TEXT */
