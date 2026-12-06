@@ -101,8 +101,8 @@ button {
 
 <h2>🔎 Search Bus</h2>
 
-<input id="busNumber"
-placeholder="Bus Number: Example STAFF-001">
+  
+
 
 <input id="from"
 placeholder="From: Example Lanjigarh">
@@ -468,8 +468,8 @@ function viewBusLocation(busId) {
 }
 function searchBus() {
 
-  const number = document.getElementById("busNumber")
-    .value.toLowerCase().trim();
+  
+    
 
   const from = document.getElementById("from")
     .value.toLowerCase().trim();
@@ -482,8 +482,8 @@ function searchBus() {
 
   const filtered = allBuses.filter(bus => {
 
-    const busNumber = String(bus.busNumber || "")
-      .toLowerCase();
+    
+      
 
     const busFrom = String(bus.From || "")
       .toLowerCase();
@@ -494,12 +494,16 @@ function searchBus() {
     const busType = String(bus.Type || "")
       .toLowerCase();
 
-    return (
-      busNumber.includes(number) &&
-      busFrom.includes(from) &&
-      busTo.includes(to) &&
-      (type === "all" || busType === type)
-    );
+   return (
+  (from === "" || busFrom.includes(from)) &&
+  (to === "" || busTo.includes(to)) &&
+  (type === "all" || busType === type)
+);
+      
+    
+      
+      
+  
 
   });
 
