@@ -645,7 +645,11 @@ let liveWatchId = null;
           });
 
           if (!saveResponse.ok) {
-            throw new Error("Firebase GPS update failed");
+            throw new Error(
+  "Firebase GPS update failed (" +
+  saveResponse.status + "): " +
+  await saveResponse.text()
+);
           }
 
           status.innerHTML =
