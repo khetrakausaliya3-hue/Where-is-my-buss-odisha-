@@ -136,7 +136,10 @@ placeholder="To: Example Rayagada">
 <p id="gpsStatus">GPS not tested yet</p>
 <input id="busNumber" placeholder="Enter Bus Number (e.g. STAFF-002)">
 <button onclick="saveLiveGPS()">Save Live GPS</button>
-
+<input id="tripDuration"
+type="number"
+min="1"
+placeholder="Expected journey time (minutes)">
 <p id="liveSaveStatus">Live GPS not saved yet</p>
 
 </div>
@@ -574,7 +577,9 @@ let liveWatchId = null;
   const status = document.getElementById("liveSaveStatus");
   const busNumber = document.getElementById("busNumber").value.trim();
   const user = auth.currentUser;
-
+const tripDuration = Number(
+  document.getElementById("tripDuration").value
+);
   if (!user) {
     alert("Please sign in with Google first.");
     return;
@@ -636,13 +641,18 @@ let liveWatchId = null;
             method: "PATCH",
             headers: {
               "Content-Type": "application/json"
-            },
+            };
             body: JSON.stringify({
               Latitude: lat,
               Longitude: lon,
-              updatedAt: new Date().toISOString()
-            })
-          });
+        DepartureTime: tripStartedAt,
+TripDuration: tripDuration,
+ExpectedArrivalTime: new Date(
+  new Date(tripStartedAt).getTime() +
+  tripDuration * 60000
+).toISOString()
+})
+});
 
           if (!saveResponse.ok) {
             throw new Error(
