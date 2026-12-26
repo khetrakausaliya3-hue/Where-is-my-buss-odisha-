@@ -351,6 +351,9 @@ auth.onAuthStateChanged(function(user) {
    LOAD FIREBASE BUS DATA
 ================================== */
 
+
+/* LOAD FIREBASE BUS DATA */
+
 async function loadBuses() {
 
   const status = document.getElementById("status");
@@ -360,19 +363,14 @@ async function loadBuses() {
   try {
 
     const snapshot = await db.ref("/").once("value");
-
     const data = snapshot.val();
 
     allBuses = [];
 
     if (!data || typeof data !== "object") {
-
       status.innerHTML = "❌ No bus data found";
-
       showBuses([]);
-
       return;
-
     }
 
     const collection =
@@ -393,12 +391,7 @@ async function loadBuses() {
         return;
       }
 
-      const busNumber = getBusValue(
-        bus,
-        "busNumber",
-        busId
-      );
-
+      const busNumber = getBusValue(bus, "busNumber", busId);
       const from = getBusValue(bus, "From", "");
       const to = getBusValue(bus, "to", "");
       const type = getBusValue(bus, "Type", "");
@@ -409,25 +402,20 @@ async function loadBuses() {
           : "buses/" + busId;
 
       allBuses.push({
-
         ...bus,
-
         databaseId: busId,
         databasePath: databasePath,
-
         busNumber: busNumber,
         From: from,
         to: to,
         Type: type
-
       });
 
     });
 
     status.innerHTML =
       "🔥 Firebase connected • " +
-      allBuses.length +
-      " bus ready";
+      allBuses.length + " bus ready";
 
     showBuses(allBuses);
 
@@ -436,12 +424,22 @@ async function loadBuses() {
     console.error("Firebase Error:", error);
 
     status.innerHTML =
-      "❌ Firebase error: " +
-      safeText(error.message);
+      "❌ Firebase error: " + safeText(error.message);
 
   }
 
 }
+
+  
+
+      
+
+      
+
+
+  
+
+
 
 
 /* ==================================
@@ -928,7 +926,7 @@ window.saveLiveGPS = async function() {
 
         if (liveWatchId !== null) {
 
-          navigator.geolocation.clearWatch(liveWatchId);
+          navigator.geolocation.clkearWatch(liveWatchId);
 
           liveWatchId = null;
 
