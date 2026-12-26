@@ -12,6 +12,10 @@
 href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
+* {
+  box-sizing: border-box;
+}
+
 body {
   font-family: Arial, sans-serif;
   margin: 0;
@@ -30,6 +34,10 @@ header h1 {
   margin: 0;
 }
 
+header p {
+  font-size: 16px;
+}
+
 .container {
   padding: 15px;
   max-width: 650px;
@@ -42,7 +50,6 @@ input, select, button {
   margin: 8px 0;
   border-radius: 8px;
   border: 1px solid #ccc;
-  box-sizing: border-box;
   font-size: 16px;
 }
 
@@ -51,9 +58,23 @@ button {
   color: white;
   border: none;
   font-weight: bold;
+  cursor: pointer;
 }
 
-#status, #gpsStatus, #liveSaveStatus {
+button:disabled {
+  opacity: 0.6;
+}
+
+.secondary {
+  background: #555;
+}
+
+.danger {
+  background: #c62828;
+}
+
+#status, #gpsStatus, #loginStatus,
+#liveSaveStatus {
   padding: 10px;
   font-weight: bold;
   overflow-wrap: anywhere;
@@ -82,74 +103,127 @@ button {
 #map {
   width: 100%;
   height: 400px;
-  margin-top: 20px;in-top: 20px;
+  margin-top: 20px;
   border-radius: 12px;
 }
+
+hr {
+  margin: 25px 0;
+}
+
+.section {
+  margin-top: 25px;
+}
+
 </style>
-</head>
+
+<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+</head>
+
 <body>
 
 <header>
-<h1>🚍 Where Is My Bus Odisha</h1>
-<p>Government • Private • School • Staff Bus</p>
+  <h1>🚍 Where Is My Bus Odisha</h1>
+  <p>Government • Private • School • Staff Bus</p>
 </header>
 
 <div class="container">
 
-<h2>🔎 Search Bus</h2>
+  <!-- SEARCH BUS -->
 
-  
+  <h2>🔎 Search Bus</h2>
 
+  <input id="from"
+  placeholder="From: Example Lanjigarh">
 
-<input id="from"
-placeholder="From: Example Lanjigarh">
+  <input id="to"
+  placeholder="To: Example Rayagada">
 
-<input id="to"
-placeholder="To: Example Rayagada">
+  <select id="type">
+    <option value="All">All Bus</option>
+    <option value="Government">Government</option>
+    <option value="Private">Private</option>
+    <option value="School">School</option>
+    <option value="Staff">Staff</option>
+  </select>
 
-<select id="type">
-<option value="All">All Bus</option>
-<option value="Government">Government</option>
-<option value="Private">Private</option>
-<option value="School">School</option>
-<option value="Staff">Staff</option>
-</select>
+  <button onclick="searchBus()">
+    🔎 SEARCH BUS
+  </button>
 
-<button onclick="searchBus()">🔎 SEARCH BUS</button>
+  <button class="secondary" onclick="loadBuses()">
+    🔄 REFRESH BUS DATA
+  </button>
 
-<div id="status">⏳ Connecting to Firebase...</div>
+  <div id="status">⏳ Connecting to Firebase...</div>
 
-<div id="results"></div>
+  <div id="results"></div>
 
-<div id="map"></div>
+  <!-- MAP -->
 
-<hr>
+  <div id="map"></div>
 
-<h2>📍 Driver GPS</h2>
-<button onclick="signInWithGoogle()">Sign in with Google</button>
-<p id="loginStatus">Not signed in</p>
-<button onclick="testMyGPS()">Test My Phone GPS</button>
+  <hr>
 
-<p id="gpsStatus">GPS not tested yet</p>
-<input id="busNumber" placeholder="Enter Bus Number (e.g. STAFF-002)">
-<button onclick="saveLiveGPS()">Save Live GPS</button>
-<input id="tripDuration"
-type="number"
-min="1"
-placeholder="Expected journey time (minutes)">
-<p id="liveSaveStatus">Live GPS not saved yet</p>
+  <!-- DRIVER GPS -->
+
+  <div class="section">
+
+    <h2>📍 Driver GPS</h2>
+
+    <button onclick="signInWithGoogle()">
+      Sign in with Google
+    </button>
+
+    <p id="loginStatus">Not signed in</p>
+
+    <button onclick="testMyGPS()">
+      Test My Phone GPS
+    </button>
+
+    <p id="gpsStatus">GPS not tested yet</p>
+
+    <input
+      id="busNumber"
+      placeholder="Enter Bus Number (e.g. STAFF-002)"
+    >
+
+    <input
+      id="tripDuration"
+      type="number"
+      min="1"
+      placeholder="Expected journey time (minutes)"
+    >
+
+    <button onclick="saveLiveGPS()">
+      📍 SAVE LIVE GPS
+    </button>
+
+    <button class="danger" onclick="stopLiveTracking()">
+      ⏹ STOP LIVE TRACKING
+    </button>
+
+    <p id="liveSaveStatus">
+      Live GPS not saved yet
+    </p>
+
+  </div>
 
 </div>
 
+<!-- LEAFLET -->
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
 <script>
 
-/* FIREBASE DATABASE */
+/* ==================================
+   FIREBASE CONFIGURATION
+================================== */
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0CneoQrvruVu3a02A05oR_4whslAtFPQ",
@@ -162,64 +236,52 @@ const firebaseConfig = {
   measurementId: "G-X7495P9PX3"
 };
 
-if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
-}
+firebase.initializeApp(firebaseConfig);
 
 const auth = firebase.auth();
-window.signInWithGoogle = async function() {
-  const provider = new firebase.auth.GoogleAuthProvider();
-
-  try {
-    await auth.signInWithPopup(provider);
-  } catch (error) {
-    alert("Google Login Failed: " + error.message);
-  }
-};
-
-auth.onAuthStateChanged(function(user) {
-  const status = document.getElementById("loginStatus");
-
-  if (status) {
-    status.textContent = user
-      ? "Signed in: " + user.email
-      : "Not signed in";
-  }
-});
-  
-auth.getRedirectResult()
-  .then(function(result) {
-    if (result && result.user) {
-      document.getElementById("loginStatus").textContent =
-        "Signed in: " + result.user.email;
-    }
-  })
-  .catch(function(error) {
-    alert(
-      "Google Redirect Error: " +
-      error.code + " - " + error.message
-    );
-  });
-
-const firebaseURL =
-"https://where-is-my-buss-odisha-default-rtdb.firebaseio.com";
+const db = firebase.database();
 
 let allBuses = [];
 let markers = [];
+let focusMarker = null;
+let liveWatchId = null;
 
-let map = L.map("map").setView(
-[19.9167, 83.4167], 7
+
+/* ==================================
+   MAP INITIALIZATION
+================================== */
+
+const map = L.map("map").setView(
+  [19.9167, 83.4167],
+  7
 );
 
 L.tileLayer(
-"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-{
-attribution: "&copy; OpenStreetMap contributors"
-}
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    attribution: "&copy; OpenStreetMap contributors"
+  }
 ).addTo(map);
 
 
-/* GET DATABASE VALUE */
+/* ==================================
+   HELPER FUNCTIONS
+================================== */
+
+function safeText(value) {
+
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]
+  );
+
+}
 
 
 function getBusValue(bus, field, fallback = "") {
@@ -243,24 +305,51 @@ function getBusValue(bus, field, fallback = "") {
   return typeof value === "string"
     ? value.trim()
     : value;
+
 }
 
 
+/* ==================================
+   GOOGLE LOGIN
+================================== */
 
-/* SAFE TEXT */
+window.signInWithGoogle = async function() {
 
-function safeText(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
+  const provider = new firebase.auth.GoogleAuthProvider();
+
+  try {
+
+    await auth.signInWithPopup(provider);
+
+  } catch (error) {
+
+    console.error("Google Login Error:", error);
+
+    alert(
+      "Google Login Failed: " +
+      error.code + " - " +
+      error.message
+    );
+
+  }
+
+};
 
 
-/* LOAD FIREBASE DATA */
+auth.onAuthStateChanged(function(user) {
+
+  const status = document.getElementById("loginStatus");
+
+  status.textContent = user
+    ? "Signed in: " + user.email
+    : "Not signed in";
+
+});
+
+
+/* ==================================
+   LOAD FIREBASE BUS DATA
+================================== */
 
 async function loadBuses() {
 
@@ -270,13 +359,9 @@ async function loadBuses() {
 
   try {
 
-    const response = await fetch(firebaseURL + "/.json");
+    const snapshot = await db.ref("/").once("value");
 
-    if (!response.ok) {
-      throw new Error("Firebase data load failed: " + response.status);
-    }
-
-    const data = await response.json();
+    const data = snapshot.val();
 
     allBuses = [];
 
@@ -287,36 +372,62 @@ async function loadBuses() {
       showBuses([]);
 
       return;
+
     }
 
-    Object.keys(data).forEach(busId => {
+    const collection =
+      data.buses &&
+      typeof data.buses === "object"
+        ? data.buses
+        : data;
 
-      const bus = data[busId];
+    Object.keys(collection).forEach(busId => {
 
-      if (bus && typeof bus === "object" && !Array.isArray(bus)) {
+      const bus = collection[busId];
 
-        const busNumber = getBusValue(bus, "busNumber", busId);
-
-        const from = getBusValue(bus, "From", "");
-        const to = getBusValue(bus, "to", "");
-        const type = getBusValue(bus, "Type", "");
-
-        allBuses.push({
-          ...bus,
-          databaseId: busId,
-          busNumber: busNumber,
-          From: from,
-          to: to,
-          Type: type
-        });
-
+      if (
+        !bus ||
+        typeof bus !== "object" ||
+        Array.isArray(bus)
+      ) {
+        return;
       }
+
+      const busNumber = getBusValue(
+        bus,
+        "busNumber",
+        busId
+      );
+
+      const from = getBusValue(bus, "From", "");
+      const to = getBusValue(bus, "to", "");
+      const type = getBusValue(bus, "Type", "");
+
+      const databasePath =
+        collection === data
+          ? busId
+          : "buses/" + busId;
+
+      allBuses.push({
+
+        ...bus,
+
+        databaseId: busId,
+        databasePath: databasePath,
+
+        busNumber: busNumber,
+        From: from,
+        to: to,
+        Type: type
+
+      });
 
     });
 
     status.innerHTML =
       "🔥 Firebase connected • " +
-      allBuses.length + " bus ready";
+      allBuses.length +
+      " bus ready";
 
     showBuses(allBuses);
 
@@ -325,14 +436,17 @@ async function loadBuses() {
     console.error("Firebase Error:", error);
 
     status.innerHTML =
-      "❌ Firebase error: " + safeText(error.message);
+      "❌ Firebase error: " +
+      safeText(error.message);
 
   }
 
 }
 
 
-/* SHOW BUSES */
+/* ==================================
+   SHOW BUSES
+================================== */
 
 function showBuses(buses) {
 
@@ -340,9 +454,16 @@ function showBuses(buses) {
 
   results.innerHTML = "";
 
-  markers.forEach(marker => map.removeLayer(marker));
+  markers.forEach(marker => {
+    map.removeLayer(marker);
+  });
 
   markers = [];
+
+  if (focusMarker) {
+    map.removeLayer(focusMarker);
+    focusMarker = null;
+  }
 
   if (!buses.length) {
 
@@ -355,23 +476,54 @@ function showBuses(buses) {
     `;
 
     return;
+
   }
 
   buses.forEach(bus => {
 
-    const busNumber = getBusValue(bus, "busNumber", bus.databaseId);
+    const busNumber = getBusValue(
+      bus,
+      "busNumber",
+      bus.databaseId
+    );
+
     const from = getBusValue(bus, "From", "-");
     const to = getBusValue(bus, "to", "-");
     const type = getBusValue(bus, "Type", "Unknown");
 
-    const latitude = Number(getBusValue(bus, "Latitude", NaN));
-    const longitude = Number(getBusValue(bus, "Longitude", NaN));
+    const latitude = Number(
+      getBusValue(bus, "Latitude", NaN)
+    );
+
+    const longitude = Number(
+      getBusValue(bus, "Longitude", NaN)
+    );
 
     const validGPS =
       Number.isFinite(latitude) &&
       Number.isFinite(longitude) &&
-      latitude >= -90 && latitude <= 90 &&
-      longitude >= -180 && longitude <= 180;
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
+
+    const departure = getBusValue(
+      bus,
+      "DepartureTime",
+      "-"
+    );
+
+    const arrival = getBusValue(
+      bus,
+      "ExpectedArrivalTime",
+      "-"
+    );
+
+    const duration = getBusValue(
+      bus,
+      "TripDuration",
+      "-"
+    );
 
     results.innerHTML += `
 
@@ -379,24 +531,52 @@ function showBuses(buses) {
 
         <h2>🚍 ${safeText(busNumber)}</h2>
 
-        <p><b>Route:</b>
-        ${safeText(from)} → ${safeText(to)}</p>
+        <p>
+          <b>Route:</b>
+          ${safeText(from)} → ${safeText(to)}
+        </p>
 
-        <p><b>Type:</b> ${safeText(type)}</p>
+        <p>
+          <b>Type:</b>
+          ${safeText(type)}
+        </p>
 
         <p class="live">📍 LIVE LOCATION</p>
 
-        <p><b>Latitude:</b>
-        ${validGPS ? latitude : "-"}</p>
+        <p>
+          <b>Latitude:</b>
+          ${validGPS ? latitude : "-"}
+        </p>
 
-        <p><b>Longitude:</b>
-        ${validGPS ? longitude : "-"}</p>
+        <p>
+          <b>Longitude:</b>
+          ${validGPS ? longitude : "-"}
+        </p>
+
+        <p>
+          <b>Departure:</b>
+          ${safeText(departure)}
+        </p>
+
+        <p>
+          <b>Journey Duration:</b>
+          ${safeText(duration)} minutes
+        </p>
+
+        <p>
+          <b>Expected Arrival:</b>
+          ${safeText(arrival)}
+        </p>
+
         <button
-  onclick="viewBusLocation(this.dataset.busId)"
-  data-bus-id="${safeText(bus.databaseId)}">
-  📍 VIEW THIS BUS
-</button>
+          onclick="viewBusLocation(this.dataset.busPath)"
+          data-bus-path="${safeText(bus.databasePath)}"
+        >
+          📍 VIEW THIS BUS
+        </button>
+
       </div>
+
     `;
 
     if (validGPS) {
@@ -408,8 +588,10 @@ function showBuses(buses) {
 
       marker.bindPopup(`
         🚍 <b>${safeText(busNumber)}</b>
-        <br>${safeText(from)} → ${safeText(to)}
-        <br>Type: ${safeText(type)}
+        <br>
+        ${safeText(from)} → ${safeText(to)}
+        <br>
+        Type: ${safeText(type)}
       `);
 
       markers.push(marker);
@@ -430,11 +612,14 @@ function showBuses(buses) {
 }
 
 
-/* SEARCH BUS */
-function viewBusLocation(busId) {
+/* ==================================
+   VIEW BUS LOCATION
+================================== */
+
+window.viewBusLocation = function(databasePath) {
 
   const bus = allBuses.find(
-    item => String(item.databaseId) === String(busId)
+    item => item.databasePath === databasePath
   );
 
   if (!bus) {
@@ -454,25 +639,40 @@ function viewBusLocation(busId) {
     !Number.isFinite(latitude) ||
     !Number.isFinite(longitude)
   ) {
+
     alert("GPS location not available!");
+
     return;
+
   }
 
-  map.setView([latitude, longitude], 15);
+  if (focusMarker) {
+    map.removeLayer(focusMarker);
+  }
 
-  L.marker([latitude, longitude])
-    .addTo(map)
-    .bindPopup(
-      "🚍 " + safeText(bus.busNumber) +
-      "<br>📍 Live Location"
-    )
-    .openPopup();
+  map.setView(
+    [latitude, longitude],
+    15
+  );
 
-}
-function searchBus() {
+  focusMarker = L.marker([
+    latitude,
+    longitude
+  ]).addTo(map);
 
-  
-    
+  focusMarker.bindPopup(
+    "🚍 " + safeText(bus.busNumber) +
+    "<br>📍 Live Location"
+  ).openPopup();
+
+};
+
+
+/* ==================================
+   SEARCH BUS
+================================== */
+
+window.searchBus = function() {
 
   const from = document.getElementById("from")
     .value.toLowerCase().trim();
@@ -485,9 +685,6 @@ function searchBus() {
 
   const filtered = allBuses.filter(bus => {
 
-    
-      
-
     const busFrom = String(bus.From || "")
       .toLowerCase();
 
@@ -497,16 +694,15 @@ function searchBus() {
     const busType = String(bus.Type || "")
       .toLowerCase();
 
-   return (
-  (from === "" || busFrom.includes(from)) &&
-  (to === "" || busTo.includes(to)) &&
-  (type === "all" || busType === type)
-);
-      
-    
-      
-      
-  
+    return (
+
+      (from === "" || busFrom.includes(from)) &&
+
+      (to === "" || busTo.includes(to)) &&
+
+      (type === "all" || busType === type)
+
+    );
 
   });
 
@@ -515,12 +711,14 @@ function searchBus() {
   document.getElementById("status").innerHTML =
     filtered.length + " bus found";
 
-}
+};
 
 
-/* TEST PHONE GPS */
+/* ==================================
+   TEST PHONE GPS
+================================== */
 
-function testMyGPS() {
+window.testMyGPS = function() {
 
   const status = document.getElementById("gpsStatus");
 
@@ -529,6 +727,7 @@ function testMyGPS() {
     status.innerHTML = "❌ GPS not supported";
 
     return;
+
   }
 
   status.innerHTML = "📍 Checking GPS...";
@@ -550,7 +749,9 @@ function testMyGPS() {
 
     function(error) {
 
-      status.innerHTML = "GPS Error: " + safeText(error.message);
+      status.innerHTML =
+        "❌ GPS Error: " +
+        safeText(error.message);
 
     },
 
@@ -562,119 +763,181 @@ function testMyGPS() {
 
   );
 
-}
+};
 
 
-/* SAVE LIVE GPS */
+/* ==================================
+   SAVE LIVE GPS
+================================== */
 
-/* SAVE LIVE GPS */
-
-
-let liveWatchId = null;
-
-  async function saveLiveGPS() {
+window.saveLiveGPS = async function() {
 
   const status = document.getElementById("liveSaveStatus");
-  const busNumber = document.getElementById("busNumber").value.trim();
+
+  const busNumber = document.getElementById("busNumber")
+    .value.trim();
+
+  const tripDuration = Number(
+    document.getElementById("tripDuration").value
+  );
+
   const user = auth.currentUser;
-const tripDuration = Number(
-  document.getElementById("tripDuration").value
-);
+
   if (!user) {
+
     alert("Please sign in with Google first.");
+
     return;
+
   }
 
   if (!busNumber) {
+
     alert("Enter Bus Number first.");
+
     return;
+
+  }
+
+  if (
+    !Number.isFinite(tripDuration) ||
+    tripDuration <= 0
+  ) {
+
+    alert("Enter valid journey time in minutes.");
+
+    return;
+
   }
 
   if (liveWatchId !== null) {
+
     status.innerHTML = "✅ Tracking already running";
+
     return;
+
   }
 
   status.innerHTML = "📍 Starting live tracking...";
 
   try {
-    const token = await user.getIdToken(true);
 
-    const response = await fetch(firebaseURL + "/.json");
+    const snapshot = await db.ref("/").once("value");
 
-    if (!response.ok) throw new Error("Firebase read failed");
+    const data = snapshot.val();
 
-    const data = await response.json();
+    const collection =
+      data && data.buses &&
+      typeof data.buses === "object"
+        ? data.buses
+        : data;
+
+    if (!collection || typeof collection !== "object") {
+      throw new Error("No bus data found");
+    }
 
     const searchNumber = busNumber.toLowerCase();
 
-    const busKey = Object.keys(data || {}).find(key => {
-      const bus = data[key];
-      if (!bus || typeof bus !== "object") return false;
+    const busKey = Object.keys(collection).find(key => {
+
+      const bus = collection[key];
+
+      if (!bus || typeof bus !== "object") {
+        return false;
+      }
 
       const savedNumber = String(
         getBusValue(bus, "busNumber", key)
       ).trim().toLowerCase();
 
-      return key.toLowerCase() === searchNumber ||
-             savedNumber === searchNumber;
+      return (
+        key.toLowerCase() === searchNumber ||
+        savedNumber === searchNumber
+      );
+
     });
 
-    if (!busKey) throw new Error("Bus not found");
+    if (!busKey) {
 
-    if (!navigator.geolocation) {
-      throw new Error("GPS not supported");
+      throw new Error("Bus not found: " + busNumber);
+
     }
 
+    if (!navigator.geolocation) {
+
+      throw new Error("GPS not supported");
+
+    }
+
+    const databasePath =
+      collection === data
+        ? busKey
+        : "buses/" + busKey;
+
+    let tripStartedAt = null;
+
     liveWatchId = navigator.geolocation.watchPosition(
+
       async function(position) {
 
         try {
+
           const lat = position.coords.latitude;
           const lon = position.coords.longitude;
 
-          const saveURL = firebaseURL + "/" +
-            encodeURIComponent(busKey) +
-            ".json?auth=" + encodeURIComponent(token);
+          if (tripStartedAt === null) {
 
-          const saveResponse = await fetch(saveURL, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json"
-            };
-            body: JSON.stringify({
-              Latitude: lat,
-              Longitude: lon,
-        DepartureTime: tripStartedAt,
-TripDuration: tripDuration,
-ExpectedArrivalTime: new Date(
-  new Date(tripStartedAt).getTime() +
-  tripDuration * 60000
-).toISOString()
-})
-});
+            tripStartedAt = new Date().toISOString();
 
-          if (!saveResponse.ok) {
-            throw new Error(
-  "Firebase GPS update failed (" +
-  saveResponse.status + "): " +
-  await saveResponse.text()
-);
           }
 
+          const expectedArrival = new Date(
+            new Date(tripStartedAt).getTime() +
+            tripDuration * 60000
+          ).toISOString();
+
+          await db.ref(databasePath).update({
+
+            Latitude: lat,
+            Longitude: lon,
+
+            DepartureTime: tripStartedAt,
+
+            TripDuration: tripDuration,
+
+            ExpectedArrivalTime: expectedArrival
+
+          });
+
           status.innerHTML =
-            "✅ Live tracking active: " + safeText(busKey);
+            "✅ Live tracking active: " +
+            safeText(busKey);
 
         } catch (error) {
+
+          console.error("GPS Save Error:", error);
+
           status.innerHTML =
             "❌ " + safeText(error.message);
+
         }
 
       },
 
       function(error) {
+
+        if (liveWatchId !== null) {
+
+          navigator.geolocation.clearWatch(liveWatchId);
+
+          liveWatchId = null;
+
+        }
+
         status.innerHTML =
-          "❌ GPS Error: " + safeText(error.message);
+          "❌ GPS Error: " +
+          safeText(error.message);
+
       },
 
       {
@@ -682,33 +945,53 @@ ExpectedArrivalTime: new Date(
         maximumAge: 3000,
         timeout: 20000
       }
+
     );
 
   } catch (error) {
-    liveWatchId = null;
-    status.innerHTML = "❌ " + safeText(error.message);
-    alert(error.message);
-  }
-}
 
-function stopLiveTracking() {
+    liveWatchId = null;
+
+    console.error("Save GPS Error:", error);
+
+    status.innerHTML =
+      "❌ " + safeText(error.message);
+
+    alert(error.message);
+
+  }
+
+};
+
+
+/* ==================================
+   STOP LIVE TRACKING
+================================== */
+
+window.stopLiveTracking = function() {
 
   const status = document.getElementById("liveSaveStatus");
 
   if (liveWatchId !== null) {
+
     navigator.geolocation.clearWatch(liveWatchId);
+
     liveWatchId = null;
+
     status.innerHTML = "⏹ Live tracking stopped";
+
   } else {
+
     status.innerHTML = "Tracking is not running";
+
   }
-}
+
+};
 
 
-
-
-
-/* START APP */
+/* ==================================
+   START APP
+================================== */
 
 loadBuses();
 
